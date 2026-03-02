@@ -2,21 +2,14 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <title>LaLaLa 公募原稿 40x30 (左右対称版)</title>
+    <title>LaLaLa 公募原稿 40x30 (自動字下げ版)</title>
     <style>
-        /* 1. 印刷設定：A4横、余白ゼロを強制 */
         @page { size: A4 landscape; margin: 0; }
-
         body {
-            background-color: #2c3e50;
-            margin: 0;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
+            background-color: #2c3e50; margin: 0;
+            display: flex; flex-direction: column; align-items: center;
             font-family: "MS Mincho", "Hiragino Mincho ProN", serif;
         }
-
-        /* 操作パネル（印刷対象外） */
         .controls {
             position: sticky; top: 0; width: 100%;
             background: #f8f9fa; padding: 15px;
@@ -24,64 +17,35 @@
             gap: 20px; z-index: 1000;
             box-shadow: 0 2px 10px rgba(0,0,0,0.3);
         }
-
         textarea {
             width: 1000px; height: 120px;
             margin: 20px 0; padding: 15px; font-size: 16px;
         }
-
-        /* 2. 【最重要】A4横(297x210mm)を物理固定 */
         .page {
-            width: 297mm;
-            height: 210mm;
-            background: white;
-            position: relative;
+            width: 297mm; height: 210mm;
+            background: white; position: relative;
             box-sizing: border-box;
-            
-            /* --- 余白の計算ロジック ---
-               本文高さ(40字): 170mm  → 上下余白: (210-170)/2 = 各20mm
-               本文幅(30行): 255mm    → 左右余白: (297-255)/2 = 各21mm
-            ---------------------------- */
             padding: 20mm 21mm; 
-            
-            writing-mode: vertical-rl;
-            text-orientation: upright;
-            overflow: hidden;
-            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            writing-mode: vertical-rl; text-orientation: upright;
+            overflow: hidden; box-shadow: 0 0 20px rgba(0,0,0,0.5);
             page-break-after: always;
         }
-
-        /* 3. 40文字×30行をミリ単位で固定 */
         .content-body {
-            height: 170mm; /* 40文字が美しく収まる高さ */
-            width: 255mm;  /* 30行が美しく収まる幅 */
-            display: block;
-            font-size: 4.25mm; /* 170mm / 40文字 = 4.25mm */
-            line-height: 2.0;  /* 行間固定 */
-            letter-spacing: 0;
-            white-space: pre-wrap;
-            word-break: break-all;
-            /* バランス確認用の薄い枠線（印刷には出ません） */
-            outline: 0.1mm solid #eee;
+            height: 170mm; width: 255mm;
+            display: block; font-size: 4.25mm;
+            line-height: 2.0; letter-spacing: 0;
+            white-space: pre-wrap; word-break: break-all;
         }
-
-        /* 4. ページ番号（下中央・横書き） */
         .page-footer {
-            position: absolute;
-            bottom: 10mm; 
-            left: 0;
-            width: 297mm; /* 用紙幅全体 */
-            text-align: center;
-            writing-mode: horizontal-tb;
-            font-size: 11pt;
-            color: #333;
+            position: absolute; bottom: 10mm; left: 0;
+            width: 297mm; text-align: center;
+            writing-mode: horizontal-tb; font-size: 11pt;
         }
-
         @media print {
             .controls, textarea { display: none !important; }
             body { background: white; padding: 0; }
             #preview-area { gap: 0; }
-            .page { box-shadow: none; border: none; }
+            .page { box-shadow: none; }
         }
     </style>
 </head>
@@ -91,10 +55,10 @@
     <button onclick="window.print()" style="padding:10px 20px; cursor:pointer; font-weight:bold; background:#e74c3c; color:white; border:none; border-radius:5px;">
         PDF保存 / 印刷
     </button>
-    <div style="font-weight:bold; color:#333;">【LaLaLa公募仕様：40×30 左右対称・余白均等】</div>
+    <div style="font-weight:bold; color:#333;">【LaLaLa公募仕様：自動字下げ・40×30】</div>
 </div>
 
-<textarea id="main-input" placeholder="ここにタイトルと本文を貼り付けてください。"></textarea>
+<textarea id="main-input" placeholder="ここにタイトルと本文を貼り付けてください。段落の冒頭は自動で一文字下がります。"></textarea>
 
 <div id="preview-area"></div>
 
@@ -111,28 +75,40 @@
             createPage("", 1);
             return;
         }
-        const lines = text.split('\n');
-        let currentLines = [];
+
+        const rawLines = text.split('\n');
+        let processedLines = [];
         let pIndex = 1;
 
-        lines.forEach(line => {
+        rawLines.forEach(line => {
+            if (line.length > 0) {
+                // --- 【自動字下げロジック】 ---
+                // 行頭が全角スペース、カギカッコ、丸カッコ等でない場合に全角スペースを付与
+                if (!/^[　「『（(（〔［【]/.test(line)) {
+                    line = "　" + line;
+                }
+            }
+
+            // 40文字で改行処理
             if (line.length === 0) {
-                currentLines.push("");
+                processedLines.push("");
             } else {
-                for (let i = 0; i < Math.max(1, Math.ceil(line.length / MAX_CHARS)); i++) {
-                    currentLines.push(line.substring(i * MAX_CHARS, (i + 1) * MAX_CHARS));
-                    if (currentLines.length === MAX_LINES) {
-                        createPage(currentLines.join('\n'), pIndex++);
-                        currentLines = [];
+                for (let i = 0; i < Math.ceil(line.length / MAX_CHARS); i++) {
+                    processedLines.push(line.substring(i * MAX_CHARS, (i + 1) * MAX_CHARS));
+                    if (processedLines.length === MAX_LINES) {
+                        createPage(processedLines.join('\n'), pIndex++);
+                        processedLines = [];
                     }
                 }
             }
-            if (currentLines.length === MAX_LINES) {
-                createPage(currentLines.join('\n'), pIndex++);
-                currentLines = [];
+
+            if (processedLines.length === MAX_LINES) {
+                createPage(processedLines.join('\n'), pIndex++);
+                processedLines = [];
             }
         });
-        if (currentLines.length > 0) createPage(currentLines.join('\n'), pIndex);
+
+        if (processedLines.length > 0) createPage(processedLines.join('\n'), pIndex);
     }
 
     function createPage(content, num) {
